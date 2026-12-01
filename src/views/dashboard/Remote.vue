@@ -107,9 +107,20 @@
 
       <!-- 設定 -->
       <section class="bg-ror-card border border-ror-border rounded-xl p-4 mb-4">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-bold text-white">參數</h2>
-          <span v-if="pendingCount" class="text-xs text-ror-accent">{{ pendingCount }} 項等待套用中…</span>
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="min-w-0">
+            <h2 class="text-sm font-bold text-white">參數</h2>
+            <p class="text-[11px] truncate" :class="pendingCount ? 'text-ror-accent' : 'text-ror-muted'">
+              {{ pendingCount ? `${pendingCount} 項等待 PC 套用中…` : dirtyKeys.length ? `已修改 ${dirtyKeys.length} 項，按套用送出` : '修改後按套用送出' }}
+            </p>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button v-if="dirtyKeys.length" @click="resetDraft" class="px-3 py-1.5 rounded-lg text-xs text-white bg-white/5 border border-ror-border">取消</button>
+            <button @click="applyDraft" :disabled="saving || !dirtyKeys.length"
+              class="px-4 py-1.5 rounded-lg text-xs font-bold text-black bg-ror-accent hover:bg-ror-accent-hover disabled:bg-gray-600 disabled:text-gray-300 transition">
+              {{ saving ? '送出中…' : dirtyKeys.length ? `套用 (${dirtyKeys.length})` : '套用' }}
+            </button>
+          </div>
         </div>
 
         <div v-for="group in GROUPS" :key="group.title" class="mb-4 last:mb-0">
