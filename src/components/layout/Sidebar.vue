@@ -49,6 +49,27 @@
       </template>
     </nav>
 
+    <!-- 站長專用：與一般頁面分開，固定在選單最下方 -->
+    <div v-if="showOwnerArea" class="px-4 pt-3 pb-3 border-t border-ror-border/50">
+      <div class="px-4 pb-2 text-[11px] font-bold tracking-widest text-ror-muted/70">個人工具</div>
+      <router-link
+        to="/dashboard/remote"
+        @click="$emit('close')"
+        class="flex items-center px-4 py-3 rounded-xl transition-all duration-300 group relative overflow-hidden"
+        :class="[
+          $route.path === '/dashboard/remote'
+            ? 'bg-ror-accent/10 text-ror-accent shadow-[inset_4px_0_0_#ffcc00]'
+            : 'text-ror-muted hover:text-white hover:bg-white/5'
+        ]"
+      >
+        <div class="mr-4 w-5 h-5 flex items-center justify-center transition-transform duration-300 group-hover:scale-110 group-hover:text-ror-accent"
+             :class="[$route.path === '/dashboard/remote' ? 'text-ror-accent' : '']">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+        </div>
+        <span class="font-medium tracking-wide">ROS助手</span>
+      </router-link>
+    </div>
+
     <!-- Bottom Action (Login / Logout) -->
     <div class="p-4 border-t border-ror-border/50">
       <button @click="handleAuthAction" class="w-full flex items-center justify-center px-4 py-3 rounded-xl bg-white/5 hover:bg-ror-accent hover:text-black transition-colors duration-300 text-white group">
@@ -88,14 +109,10 @@ const navItems = ref([
   { name: '任務部署', path: '/dashboard/deploy', icon: 'cloud' },
 ])
 
-// 只限站長本人：遠端設定
+// 只限站長本人：ROS助手（獨立區塊，不混在一般頁面清單裡）
+const showOwnerArea = ref(false)
 const syncOwnerItem = (session) => {
-  const has = navItems.value.some(item => item.path === '/dashboard/remote')
-  if (isOwner(session) && !has) {
-    navItems.value.push({ name: '遠端設定', path: '/dashboard/remote', icon: 'sliders' })
-  } else if (!isOwner(session) && has) {
-    navItems.value = navItems.value.filter(item => item.path !== '/dashboard/remote')
-  }
+  showOwnerArea.value = isOwner(session)
 }
 
 onMounted(async () => {

@@ -2,7 +2,7 @@
   <div class="animate-fade-in max-w-3xl mx-auto pb-24">
     <!-- Header -->
     <div class="mb-5 flex items-baseline gap-3 overflow-hidden">
-      <h1 class="text-2xl md:text-3xl font-bold text-white tracking-tight shrink-0">遠端設定</h1>
+      <h1 class="text-2xl md:text-3xl font-bold text-white tracking-tight shrink-0">ROS助手</h1>
       <p class="text-xs text-ror-muted truncate">PC 端參數與狀態</p>
     </div>
 
