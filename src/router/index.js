@@ -60,6 +60,11 @@ const router = createRouter({
           component: () => import('../views/dashboard/Exchange.vue')
         },
         {
+          path: 'remote',
+          name: 'remote',
+          component: () => import('../views/dashboard/Remote.vue')
+        },
+        {
           path: 'admin',
           name: 'admin',
           component: () => import('../views/dashboard/Admin.vue')
