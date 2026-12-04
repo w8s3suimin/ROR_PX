@@ -204,14 +204,14 @@ const FIELDS = {
   magnetInterval: { label: '拾取間隔（秒）', type: 'number', min: 10, max: 3600 },
   earlyPatrol: { label: '前期巡邏', type: 'bool' },
   earlyPatrolDuration: { label: '巡邏時長（秒）', type: 'number', min: 0, max: 600 },
-  autoSpeed2xAfterPatrol: { label: '巡邏後加速', type: 'bool' },
+  speed2xAtSec: { label: '2 倍速時機（秒，-1 不開、0 進場直接開）', type: 'number', min: -1, max: 3600 },
   discordNotifyEnter: { label: '通知：動態', type: 'bool' },
   discordNotifySettlement: { label: '通知：結算', type: 'bool' }
 }
 const GROUPS = [
   { title: '循環', keys: ['autoLoop', 'targetChapter', 'targetLap', 'targetStage'] },
   { title: '節奏', keys: ['usageLimitHours', 'fatigueEnabled', 'humanSpeedScale', 'walkInputMode'] },
-  { title: '移動', keys: ['autoMagnet', 'magnetInterval', 'earlyPatrol', 'earlyPatrolDuration', 'autoSpeed2xAfterPatrol'] },
+  { title: '移動', keys: ['autoMagnet', 'magnetInterval', 'earlyPatrol', 'earlyPatrolDuration', 'speed2xAtSec'] },
   { title: '通知', keys: ['discordNotifyEnter', 'discordNotifySettlement'] }
 ]
 const CMD_LABELS = { pause: '暫停', resume: '繼續', reset_fatigue: '重置疲勞', reset_usage: '重置時數' }
