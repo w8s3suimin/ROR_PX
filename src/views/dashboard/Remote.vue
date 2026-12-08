@@ -46,8 +46,24 @@
               <span class="text-ror-muted">24 小時使用</span>
               <span class="text-white font-medium">{{ usageText }}</span>
             </div>
-            <div class="h-2 bg-black/50 rounded-full overflow-hidden">
-              <div class="h-full rounded-full bg-sky-500 transition-all duration-500" :style="{ width: usagePct + '%' }"></div>
+            <!-- 雙色條：紅 = 已使用，藍 = 還可使用 -->
+            <div class="flex h-3 bg-black/50 rounded-full overflow-hidden">
+              <div class="h-full bg-red-500 transition-all duration-500" :style="{ width: usagePct + '%' }"></div>
+              <div class="h-full bg-sky-500 transition-all duration-500" :style="{ width: (100 - usagePct) + '%' }"></div>
+            </div>
+            <div class="flex justify-between text-[11px] mt-1">
+              <span class="text-red-400">● 已使用 {{ usedHours.toFixed(1) }} 時</span>
+              <span class="text-sky-400">● 可使用 {{ leftText }}</span>
+            </div>
+            <div v-if="aheadHoursText !== null" class="flex items-center justify-between gap-2 bg-black/30 rounded-lg px-3 py-2 mt-2">
+              <div class="flex items-center gap-1.5 text-xs text-ror-muted">
+                <span>未來</span>
+                <select v-model.number="aheadN" class="bg-[#1a1a1a] border border-ror-border rounded px-1.5 py-1 text-xs text-white focus:outline-none focus:border-ror-accent">
+                  <option v-for="n in 24" :key="n" :value="n">{{ n }}</option>
+                </select>
+                <span>小時內可用</span>
+              </div>
+              <span class="text-sm font-bold text-sky-400">{{ aheadHoursText }} 時</span>
             </div>
           </div>
         </div>
@@ -190,6 +206,7 @@ import { isOwner } from '../../utils/owner'
 
 const POLL_MS = 5000
 const ONLINE_SEC = 45
+const AHEAD_KEY = 'rc_ahead_hours'
 
 const FIELDS = {
   autoLoop: { label: '自動循環', type: 'bool' },
@@ -252,10 +269,32 @@ const fatigueColor = computed(() => {
   const f = st.value.fatigue || 0
   return f >= 70 ? 'bg-red-500' : f >= 40 ? 'bg-orange-400' : 'bg-green-500'
 })
+const usedHours = computed(() => Number(st.value.usageHours) || 0)
 const usagePct = computed(() => {
   const lim = Number(st.value.usageLimit) || 0
   if (lim <= 0) return 0
-  return Math.min(100, ((Number(st.value.usageHours) || 0) / lim) * 100)
+  return Math.min(100, (usedHours.value / lim) * 100)
+})
+const leftText = computed(() => {
+  const lim = Number(st.value.usageLimit) || 0
+  return lim > 0 ? `${Math.max(0, lim - usedHours.value).toFixed(1)} 時` : '不限'
+})
+// 「未來 N 小時」只是這支手機的顯示偏好，存在本機
+const readAheadN = () => {
+  try {
+    const n = Number(localStorage.getItem(AHEAD_KEY))
+    if (Number.isInteger(n) && n >= 1 && n <= 24) return n
+  } catch { /* 無法讀取時用預設值 */ }
+  return 8
+}
+const aheadN = ref(readAheadN())
+watch(aheadN, (n) => {
+  try { localStorage.setItem(AHEAD_KEY, String(n)) } catch { /* 忽略 */ }
+})
+// PC 端回報 24 個值（第 i 個 = 未來 i 小時內可用時數）；舊版 PC 端沒有就不顯示
+const aheadHoursText = computed(() => {
+  const v = st.value.usageAhead?.[aheadN.value - 1]
+  return v == null ? null : Number(v).toFixed(1)
 })
 const usageText = computed(() => {
   const used = (Number(st.value.usageHours) || 0).toFixed(1)
