@@ -46,23 +46,22 @@
               <span class="text-ror-muted">24 小時使用</span>
               <span class="text-white font-medium">{{ usageText }}</span>
             </div>
-            <!-- 雙色條：紅 = 已使用，藍 = 還可使用 -->
+            <!-- 雙色條：紅 = 已使用，藍 = 還可使用，紅藍斜紋 = 重疊（已使用，但未來 N 小時內會釋出） -->
             <div class="flex h-3 bg-black/50 rounded-full overflow-hidden">
-              <div class="h-full bg-red-500 transition-all duration-500" :style="{ width: usagePct + '%' }"></div>
+              <div class="h-full bg-red-500 transition-all duration-500" :style="{ width: (usagePct - overlapPct) + '%' }"></div>
+              <div class="h-full transition-all duration-500" :style="{ width: overlapPct + '%', backgroundImage: STRIPES }"></div>
               <div class="h-full bg-sky-500 transition-all duration-500" :style="{ width: (100 - usagePct) + '%' }"></div>
             </div>
-            <div class="flex justify-between text-[11px] mt-1">
+            <div class="flex flex-wrap justify-between gap-x-3 text-[11px] mt-1">
               <span class="text-red-400">● 已使用 {{ usedHours.toFixed(1) }} 時</span>
+              <span v-if="overlapHours >= 0.05" class="flex items-center gap-1 text-gray-300">
+                <span class="w-2 h-2 rounded-full" :style="{ backgroundImage: STRIPES }"></span>
+                期間釋出 {{ overlapHours.toFixed(1) }} 時
+              </span>
               <span class="text-sky-400">● 可使用 {{ leftText }}</span>
             </div>
             <div v-if="aheadHoursText !== null" class="flex items-center justify-between gap-2 bg-black/30 rounded-lg px-3 py-2 mt-2">
-              <div class="flex items-center gap-1.5 text-xs text-ror-muted">
-                <span>未來</span>
-                <select v-model.number="aheadN" class="bg-[#1a1a1a] border border-ror-border rounded px-1.5 py-1 text-xs text-white focus:outline-none focus:border-ror-accent">
-                  <option v-for="n in 24" :key="n" :value="n">{{ n }}</option>
-                </select>
-                <span>小時內可用</span>
-              </div>
+              <span class="text-xs text-ror-muted">未來 {{ st.usageLimit }} 小時內可用</span>
               <span class="text-sm font-bold text-sky-400">{{ aheadHoursText }} 時</span>
             </div>
           </div>
@@ -206,8 +205,6 @@ import { isOwner } from '../../utils/owner'
 
 const POLL_MS = 5000
 const ONLINE_SEC = 45
-const AHEAD_KEY = 'rc_ahead_hours'
-
 const FIELDS = {
   autoLoop: { label: '自動循環', type: 'bool' },
   targetChapter: { label: '章節', type: 'select' },
@@ -275,26 +272,27 @@ const usagePct = computed(() => {
   if (lim <= 0) return 0
   return Math.min(100, (usedHours.value / lim) * 100)
 })
+const STRIPES = 'repeating-linear-gradient(45deg, #ef4444 0 3px, #0ea5e9 3px 6px)'
+// 重疊 = 紅（已使用）＋藍（未來 N 小時可用）超出上限的部分
+const overlapHours = computed(() => {
+  const lim = Number(st.value.usageLimit) || 0
+  const ahead = Number(st.value.usageAheadHours)
+  if (lim <= 0 || !isFinite(ahead)) return 0
+  const used = Math.min(lim, usedHours.value)
+  return Math.max(0, Math.min(used, used + ahead - lim))
+})
+const overlapPct = computed(() => {
+  const lim = Number(st.value.usageLimit) || 0
+  return lim > 0 ? (overlapHours.value / lim) * 100 : 0
+})
 const leftText = computed(() => {
   const lim = Number(st.value.usageLimit) || 0
   return lim > 0 ? `${Math.max(0, lim - usedHours.value).toFixed(1)} 時` : '不限'
 })
-// 「未來 N 小時」只是這支手機的顯示偏好，存在本機
-const readAheadN = () => {
-  try {
-    const n = Number(localStorage.getItem(AHEAD_KEY))
-    if (Number.isInteger(n) && n >= 1 && n <= 24) return n
-  } catch { /* 無法讀取時用預設值 */ }
-  return 8
-}
-const aheadN = ref(readAheadN())
-watch(aheadN, (n) => {
-  try { localStorage.setItem(AHEAD_KEY, String(n)) } catch { /* 忽略 */ }
-})
-// PC 端回報 24 個值（第 i 個 = 未來 i 小時內可用時數）；舊版 PC 端沒有就不顯示
+// 未來 N 小時內可用時數（N = 上限），由 PC 端計算；不限制或舊版 PC 端沒回報就不顯示
 const aheadHoursText = computed(() => {
-  const v = st.value.usageAhead?.[aheadN.value - 1]
-  return v == null ? null : Number(v).toFixed(1)
+  const v = st.value.usageAheadHours
+  return v == null || !(Number(st.value.usageLimit) > 0) ? null : Number(v).toFixed(1)
 })
 const usageText = computed(() => {
   const used = (Number(st.value.usageHours) || 0).toFixed(1)
