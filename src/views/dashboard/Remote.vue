@@ -46,23 +46,18 @@
               <span class="text-ror-muted">24 小時使用</span>
               <span class="text-white font-medium">{{ usageText }}</span>
             </div>
-            <!-- 雙色條：紅 = 已使用，藍 = 還可使用，紅藍斜紋 = 重疊（已使用，但未來 N 小時內會釋出） -->
-            <div class="flex h-3 bg-black/50 rounded-full overflow-hidden">
-              <div class="h-full bg-red-500 transition-all duration-500" :style="{ width: (usagePct - overlapPct) + '%' }"></div>
-              <div class="h-full transition-all duration-500" :style="{ width: overlapPct + '%', backgroundImage: STRIPES }"></div>
-              <div class="h-full bg-sky-500 transition-all duration-500" :style="{ width: (100 - usagePct) + '%' }"></div>
+            <!-- 使用條：灰 = 已使用，深藍 = 已使用但未來 N 小時內會釋出，亮藍 = 現在可用 -->
+            <div class="flex gap-0.5 h-3 bg-black/50 rounded-full overflow-hidden">
+              <div v-show="usagePct - overlapPct > 0" class="h-full bg-[#4b5563] transition-all duration-500" :style="{ width: (usagePct - overlapPct) + '%' }"></div>
+              <div v-show="overlapPct > 0" class="h-full bg-[#2f6690] transition-all duration-500" :style="{ width: overlapPct + '%' }"></div>
+              <div v-show="usagePct < 100" class="h-full bg-[#58a6e0] transition-all duration-500" :style="{ width: (100 - usagePct) + '%' }"></div>
             </div>
             <div class="flex flex-wrap justify-between gap-x-3 text-[11px] mt-1">
-              <span class="text-red-400">● 已使用 {{ usedHours.toFixed(1) }} 時</span>
-              <span v-if="overlapHours >= 0.05" class="flex items-center gap-1 text-gray-300">
-                <span class="w-2 h-2 rounded-full" :style="{ backgroundImage: STRIPES }"></span>
-                期間釋出 {{ overlapHours.toFixed(1) }} 時
+              <span class="text-gray-400">● 已使用 {{ usedHours.toFixed(1) }} 時</span>
+              <span v-if="overlapHours >= 0.05" class="text-gray-300">
+                <span class="text-[#2f6690]">●</span> 期間釋出 {{ overlapHours.toFixed(1) }} 時
               </span>
-              <span class="text-sky-400">● 可使用 {{ leftText }}</span>
-            </div>
-            <div v-if="aheadHoursText !== null" class="flex items-center justify-between gap-2 bg-black/30 rounded-lg px-3 py-2 mt-2">
-              <span class="text-xs text-ror-muted">未來 {{ st.usageLimit }} 小時內可用</span>
-              <span class="text-sm font-bold text-sky-400">{{ aheadHoursText }} 時</span>
+              <span class="text-[#58a6e0]">● 可使用 {{ leftText }}</span>
             </div>
           </div>
         </div>
@@ -272,8 +267,7 @@ const usagePct = computed(() => {
   if (lim <= 0) return 0
   return Math.min(100, (usedHours.value / lim) * 100)
 })
-const STRIPES = 'repeating-linear-gradient(45deg, #ef4444 0 3px, #0ea5e9 3px 6px)'
-// 重疊 = 紅（已使用）＋藍（未來 N 小時可用）超出上限的部分
+// 重疊 = 已使用＋未來 N 小時可用 超出上限的部分（即期間內會釋出的時數）
 const overlapHours = computed(() => {
   const lim = Number(st.value.usageLimit) || 0
   const ahead = Number(st.value.usageAheadHours)
@@ -285,14 +279,12 @@ const overlapPct = computed(() => {
   const lim = Number(st.value.usageLimit) || 0
   return lim > 0 ? (overlapHours.value / lim) * 100 : 0
 })
+// 可使用 = 未來 N 小時內可用時數（N = 上限，由 PC 端計算）；舊版 PC 端沒回報時用目前剩餘
 const leftText = computed(() => {
   const lim = Number(st.value.usageLimit) || 0
-  return lim > 0 ? `${Math.max(0, lim - usedHours.value).toFixed(1)} 時` : '不限'
-})
-// 未來 N 小時內可用時數（N = 上限），由 PC 端計算；不限制或舊版 PC 端沒回報就不顯示
-const aheadHoursText = computed(() => {
-  const v = st.value.usageAheadHours
-  return v == null || !(Number(st.value.usageLimit) > 0) ? null : Number(v).toFixed(1)
+  if (lim <= 0) return '不限'
+  const ahead = st.value.usageAheadHours
+  return `${(ahead == null ? Math.max(0, lim - usedHours.value) : Number(ahead)).toFixed(1)} 時`
 })
 const usageText = computed(() => {
   const used = (Number(st.value.usageHours) || 0).toFixed(1)
