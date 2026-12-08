@@ -46,18 +46,23 @@
               <span class="text-ror-muted">24 小時使用</span>
               <span class="text-white font-medium">{{ usageText }}</span>
             </div>
-            <!-- 使用條：灰 = 已使用，深藍 = 已使用但未來 N 小時內會釋出，亮藍 = 現在可用 -->
-            <div class="flex gap-0.5 h-3 bg-black/50 rounded-full overflow-hidden">
-              <div v-show="usagePct - overlapPct > 0" class="h-full bg-[#4b5563] transition-all duration-500" :style="{ width: (usagePct - overlapPct) + '%' }"></div>
-              <div v-show="overlapPct > 0" class="h-full bg-[#2f6690] transition-all duration-500" :style="{ width: overlapPct + '%' }"></div>
-              <div v-show="usagePct < 100" class="h-full bg-[#58a6e0] transition-all duration-500" :style="{ width: (100 - usagePct) + '%' }"></div>
+            <!-- 使用條 = 未來 24 小時：亮藍 = 現在起可連續使用，深藍 = 之後才釋出，灰 = 不增加，白線 = 上限 -->
+            <div v-if="usageBar" class="relative h-4 text-[10px] text-ror-muted">
+              <span class="absolute -translate-x-1/2 whitespace-nowrap" :style="{ left: Math.min(usageBar.limitPct, 94) + '%' }">上限 {{ usageLimit }}</span>
+            </div>
+            <div class="relative h-3 rounded-full overflow-hidden" :class="usageLimit > 0 ? 'bg-[#4b5563]' : 'bg-[#58a6e0]'">
+              <template v-if="usageBar">
+                <div class="absolute inset-y-0 left-0 bg-[#58a6e0]" :style="{ width: usageBar.usablePct + '%' }"></div>
+                <div v-for="(b, i) in usageBar.blocks" :key="i" class="absolute inset-y-0 bg-[#2f6690]" :style="{ left: b.left + '%', width: b.width + '%' }"></div>
+                <div class="absolute inset-y-0 w-0.5 bg-white" :style="{ left: `min(${usageBar.limitPct}%, calc(100% - 2px))` }"></div>
+              </template>
+            </div>
+            <div v-if="usageBar?.ticks.length" class="relative h-4 text-[10px] text-ror-muted mt-0.5">
+              <span v-for="t in usageBar.ticks" :key="t.left" class="absolute" :style="{ left: t.left + '%' }">{{ t.text }}</span>
             </div>
             <div class="flex flex-wrap justify-between gap-x-3 text-[11px] mt-1">
-              <span class="text-gray-400">● 已使用 {{ usedHours.toFixed(1) }} 時</span>
-              <span v-if="overlapHours >= 0.05" class="text-gray-300">
-                <span class="text-[#2f6690]">●</span> 期間釋出 {{ overlapHours.toFixed(1) }} 時
-              </span>
               <span class="text-[#58a6e0]">● 可使用 {{ leftText }}</span>
+              <span v-if="usageLimit > 0" class="text-gray-300">上限重置時間：{{ resetText }}</span>
             </div>
           </div>
         </div>
@@ -197,6 +202,7 @@
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { supabase } from '../../utils/supabase'
 import { isOwner } from '../../utils/owner'
+import { computeUsageWindow, buildUsageBar } from '../../utils/usageWindow'
 
 const POLL_MS = 5000
 const ONLINE_SEC = 45
@@ -261,30 +267,26 @@ const fatigueColor = computed(() => {
   const f = st.value.fatigue || 0
   return f >= 70 ? 'bg-red-500' : f >= 40 ? 'bg-orange-400' : 'bg-green-500'
 })
-const usedHours = computed(() => Number(st.value.usageHours) || 0)
-const usagePct = computed(() => {
-  const lim = Number(st.value.usageLimit) || 0
-  if (lim <= 0) return 0
-  return Math.min(100, (usedHours.value / lim) * 100)
+// 用 PC 回報的掛機時段和手機目前時間推算，PC 離線後仍然會跟著時間前進
+const usageLimit = computed(() => Number(st.value.usageLimit) || 0)
+const nowSec = computed(() => Math.floor(now.value / 1000))
+const usage = computed(() => {
+  const segs = st.value.usageSegments
+  if (usageLimit.value <= 0 || !Array.isArray(segs)) return null
+  return computeUsageWindow(segs, nowSec.value, usageLimit.value)
 })
-// 重疊 = 已使用＋未來 N 小時可用 超出上限的部分（即期間內會釋出的時數）
-const overlapHours = computed(() => {
-  const lim = Number(st.value.usageLimit) || 0
-  const ahead = Number(st.value.usageAheadHours)
-  if (lim <= 0 || !isFinite(ahead)) return 0
-  const used = Math.min(lim, usedHours.value)
-  return Math.max(0, Math.min(used, used + ahead - lim))
-})
-const overlapPct = computed(() => {
-  const lim = Number(st.value.usageLimit) || 0
-  return lim > 0 ? (overlapHours.value / lim) * 100 : 0
-})
-// 可使用 = 未來 N 小時內可用時數（N = 上限，由 PC 端計算）；舊版 PC 端沒回報時用目前剩餘
+const usageBar = computed(() => usage.value && buildUsageBar(usage.value, nowSec.value, usageLimit.value))
+// 可使用 = 從現在起可連續使用的時數
 const leftText = computed(() => {
-  const lim = Number(st.value.usageLimit) || 0
-  if (lim <= 0) return '不限'
-  const ahead = st.value.usageAheadHours
-  return `${(ahead == null ? Math.max(0, lim - usedHours.value) : Number(ahead)).toFixed(1)} 時`
+  if (usageLimit.value <= 0) return '不限'
+  return usage.value ? `${(usage.value.continuous / 3600).toFixed(1)} 時` : '—（請更新 PC 端）'
+})
+const resetText = computed(() => {
+  if (!usage.value) return '—'
+  if (!usage.value.resetSec) return '目前已全滿'
+  const d = new Date(usage.value.resetSec * 1000)
+  const p = n => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 })
 const usageText = computed(() => {
   const used = (Number(st.value.usageHours) || 0).toFixed(1)
