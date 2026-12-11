@@ -86,109 +86,108 @@
         </p>
       </section>
 
-      <!-- 控制按鈕 -->
-      <section class="grid grid-cols-2 gap-3 mb-4">
+      <!-- 控制按鈕（一列）＋ 設定齒輪 -->
+      <section class="flex gap-2 mb-4">
         <button @click="sendCmd('resume')" :disabled="!!busyCmd"
-          class="py-3.5 rounded-xl font-bold text-black bg-green-500 hover:bg-green-400 active:scale-[0.98] transition disabled:opacity-40">
+          class="flex-1 py-2.5 rounded-xl text-sm font-bold text-black bg-green-500 hover:bg-green-400 active:scale-[0.98] transition disabled:opacity-40 whitespace-nowrap">
           ▶ 繼續
         </button>
         <button @click="sendCmd('pause')" :disabled="!!busyCmd"
-          class="py-3.5 rounded-xl font-bold text-black bg-ror-accent hover:bg-ror-accent-hover active:scale-[0.98] transition disabled:opacity-40">
+          class="flex-1 py-2.5 rounded-xl text-sm font-bold text-black bg-ror-accent hover:bg-ror-accent-hover active:scale-[0.98] transition disabled:opacity-40 whitespace-nowrap">
           ⏸ 暫停
         </button>
         <button @click="sendCmd('reset_fatigue')" :disabled="!!busyCmd"
-          class="py-2.5 rounded-xl text-sm font-medium text-white bg-white/5 border border-ror-border hover:bg-white/10 transition disabled:opacity-40">
+          class="flex-1 py-2.5 rounded-xl text-xs font-medium text-white bg-white/5 border border-ror-border hover:bg-white/10 transition disabled:opacity-40 whitespace-nowrap">
           重置疲勞
         </button>
         <button @click="confirmResetUsage" :disabled="!!busyCmd"
-          class="py-2.5 rounded-xl text-sm font-medium text-white bg-white/5 border border-ror-border hover:bg-white/10 transition disabled:opacity-40">
+          class="flex-1 py-2.5 rounded-xl text-xs font-medium text-white bg-white/5 border border-ror-border hover:bg-white/10 transition disabled:opacity-40 whitespace-nowrap">
           重置時數
+        </button>
+        <button @click="showSettings = true" aria-label="設定"
+          class="relative w-11 shrink-0 rounded-xl text-white bg-white/5 border border-ror-border hover:bg-white/10 transition flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span v-if="dirtyKeys.length || pendingCount" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-ror-accent"></span>
         </button>
       </section>
       <p v-if="!online" class="text-xs text-orange-300 -mt-2 mb-4">裝置目前離線，指令超過 10 分鐘未被取走會自動作廢。</p>
 
-      <!-- 指令紀錄 -->
-      <section v-if="commands.length" class="bg-ror-card border border-ror-border rounded-xl p-4 mb-4">
-        <h2 class="text-sm font-bold text-white mb-2">指令紀錄</h2>
-        <ul class="space-y-1.5">
-          <li v-for="c in commands" :key="c.id" class="flex items-start gap-2 text-xs">
-            <span class="shrink-0 px-1.5 py-0.5 rounded font-bold" :class="cmdStatusCls(c.status)">{{ cmdStatusText(c.status) }}</span>
-            <span class="text-white shrink-0">{{ CMD_LABELS[c.cmd] || c.cmd }}</span>
-            <span class="text-ror-muted break-words min-w-0 flex-1">{{ c.result || '' }}</span>
-            <span class="text-ror-muted shrink-0">{{ timeText(c.created_at) }}</span>
-          </li>
-        </ul>
+      <!-- 日誌／指令紀錄 -->
+      <section class="bg-ror-card border border-ror-border rounded-xl p-4">
+        <div class="flex gap-1 mb-3 bg-black/30 rounded-lg p-1">
+          <button v-for="t in [['logs', '最近日誌'], ['cmds', '指令紀錄']]" :key="t[0]" @click="tab = t[0]"
+            class="flex-1 py-1.5 rounded-md text-xs font-bold transition"
+            :class="tab === t[0] ? 'bg-ror-accent text-black' : 'text-ror-muted hover:text-white'">{{ t[1] }}</button>
+        </div>
+        <template v-if="tab === 'logs'">
+          <pre v-if="st.logs?.length" class="text-[11px] leading-relaxed text-gray-300 whitespace-pre-wrap break-words font-mono">{{ [...st.logs].reverse().join('\n') }}</pre>
+          <p v-else class="text-xs text-ror-muted">尚無日誌。</p>
+        </template>
+        <template v-else>
+          <ul v-if="commands.length" class="space-y-1.5">
+            <li v-for="c in commands" :key="c.id" class="flex items-start gap-2 text-xs">
+              <span class="shrink-0 px-1.5 py-0.5 rounded font-bold" :class="cmdStatusCls(c.status)">{{ cmdStatusText(c.status) }}</span>
+              <span class="text-white shrink-0">{{ CMD_LABELS[c.cmd] || c.cmd }}</span>
+              <span class="text-ror-muted break-words min-w-0 flex-1">{{ c.result || '' }}</span>
+              <span class="text-ror-muted shrink-0">{{ timeText(c.created_at) }}</span>
+            </li>
+          </ul>
+          <p v-else class="text-xs text-ror-muted">尚無指令。</p>
+        </template>
       </section>
 
-      <!-- 設定 -->
-      <section class="bg-ror-card border border-ror-border rounded-xl p-4 mb-4">
-        <div class="flex items-center justify-between gap-2 mb-3">
-          <div class="min-w-0">
-            <h2 class="text-sm font-bold text-white">參數</h2>
-            <p class="text-[11px] truncate" :class="pendingCount ? 'text-ror-accent' : 'text-ror-muted'">
-              {{ pendingCount ? `${pendingCount} 項等待 PC 套用中…` : dirtyKeys.length ? `已修改 ${dirtyKeys.length} 項，按套用送出` : '修改後按套用送出' }}
-            </p>
+      <!-- 設定彈窗 -->
+      <div v-if="showSettings" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70" @click.self="showSettings = false">
+        <div class="bg-ror-card border border-ror-border rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[88vh] flex flex-col shadow-2xl">
+          <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-ror-border/60 shrink-0">
+            <div class="min-w-0">
+              <h2 class="text-sm font-bold text-white">參數設定</h2>
+              <p class="text-[11px] truncate" :class="pendingCount ? 'text-ror-accent' : 'text-ror-muted'">
+                {{ pendingCount ? `${pendingCount} 項等待 PC 套用中…` : dirtyKeys.length ? `已修改 ${dirtyKeys.length} 項，按套用送出` : '修改後按套用送出' }}
+              </p>
+            </div>
+            <button @click="showSettings = false" aria-label="關閉" class="text-ror-muted hover:text-white text-xl leading-none px-2">✕</button>
           </div>
-          <div class="flex gap-2 shrink-0">
-            <button v-if="dirtyKeys.length" @click="resetDraft" class="px-3 py-1.5 rounded-lg text-xs text-white bg-white/5 border border-ror-border">取消</button>
+
+          <div class="overflow-y-auto px-4 py-3 flex-1">
+            <div v-for="group in GROUPS" :key="group.title" class="mb-4 last:mb-0">
+              <h3 class="text-xs font-bold text-ror-muted uppercase tracking-wider mb-2">{{ group.title }}</h3>
+              <div class="space-y-2">
+                <div v-for="key in group.keys" :key="key" v-show="settings[key]"
+                  class="flex items-center justify-between gap-3 bg-black/30 rounded-lg px-3 py-2.5"
+                  :class="isDirty(key) ? 'ring-1 ring-ror-accent/60' : ''">
+                  <div class="min-w-0">
+                    <div class="text-sm text-white">{{ FIELDS[key].label }}</div>
+                    <div v-if="settings[key]?.desired_at" class="text-[11px] text-ror-accent">等待 PC 套用：{{ showValue(key, settings[key].desired) }}</div>
+                    <div v-else-if="settings[key]?.error" class="text-[11px] text-red-400 break-words">上次被拒絕：{{ settings[key].error }}</div>
+                  </div>
+
+                  <button v-if="FIELDS[key].type === 'bool'" @click="draft[key] = !draft[key]"
+                    class="relative w-12 h-7 rounded-full transition shrink-0"
+                    :class="draft[key] ? 'bg-green-500' : 'bg-gray-600'">
+                    <span class="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" :class="draft[key] ? 'left-6' : 'left-1'"></span>
+                  </button>
+
+                  <select v-else-if="FIELDS[key].type === 'select'" v-model="draft[key]"
+                    class="bg-[#1a1a1a] border border-ror-border rounded px-2 py-1.5 text-sm text-white focus:outline-none focus:border-ror-accent max-w-[55%]">
+                    <option v-for="o in optionsFor(key)" :key="o" :value="o">{{ o }}</option>
+                  </select>
+
+                  <input v-else type="number" inputmode="decimal" v-model.number="draft[key]"
+                    :min="FIELDS[key].min" :max="FIELDS[key].max" :step="FIELDS[key].step || 1"
+                    class="w-24 bg-[#1a1a1a] border border-ror-border rounded px-2 py-1.5 text-sm text-white text-right focus:outline-none focus:border-ror-accent shrink-0" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 px-4 py-3 border-t border-ror-border/60 shrink-0">
+            <button @click="resetDraft" :disabled="!dirtyKeys.length" class="px-4 py-2 rounded-lg text-sm text-white bg-white/5 border border-ror-border disabled:opacity-40">取消修改</button>
             <button @click="applyDraft" :disabled="saving || !dirtyKeys.length"
-              class="px-4 py-1.5 rounded-lg text-xs font-bold text-black bg-ror-accent hover:bg-ror-accent-hover disabled:bg-gray-600 disabled:text-gray-300 transition">
+              class="flex-1 py-2 rounded-lg text-sm font-bold text-black bg-ror-accent hover:bg-ror-accent-hover disabled:bg-gray-600 disabled:text-gray-300 transition">
               {{ saving ? '送出中…' : dirtyKeys.length ? `套用 (${dirtyKeys.length})` : '套用' }}
             </button>
           </div>
-        </div>
-
-        <div v-for="group in GROUPS" :key="group.title" class="mb-4 last:mb-0">
-          <h3 class="text-xs font-bold text-ror-muted uppercase tracking-wider mb-2">{{ group.title }}</h3>
-          <div class="space-y-2">
-            <div v-for="key in group.keys" :key="key" v-show="settings[key]"
-              class="flex items-center justify-between gap-3 bg-black/30 rounded-lg px-3 py-2.5"
-              :class="isDirty(key) ? 'ring-1 ring-ror-accent/60' : ''">
-              <div class="min-w-0">
-                <div class="text-sm text-white">{{ FIELDS[key].label }}</div>
-                <div v-if="settings[key]?.desired_at" class="text-[11px] text-ror-accent">等待 PC 套用：{{ showValue(key, settings[key].desired) }}</div>
-                <div v-else-if="settings[key]?.error" class="text-[11px] text-red-400 break-words">上次被拒絕：{{ settings[key].error }}</div>
-              </div>
-
-              <!-- bool -->
-              <button v-if="FIELDS[key].type === 'bool'" @click="draft[key] = !draft[key]"
-                class="relative w-12 h-7 rounded-full transition shrink-0"
-                :class="draft[key] ? 'bg-green-500' : 'bg-gray-600'">
-                <span class="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" :class="draft[key] ? 'left-6' : 'left-1'"></span>
-              </button>
-
-              <!-- select -->
-              <select v-else-if="FIELDS[key].type === 'select'" v-model="draft[key]"
-                class="bg-[#1a1a1a] border border-ror-border rounded px-2 py-1.5 text-sm text-white focus:outline-none focus:border-ror-accent max-w-[55%]">
-                <option v-for="o in optionsFor(key)" :key="o" :value="o">{{ o }}</option>
-              </select>
-
-              <!-- number -->
-              <input v-else type="number" inputmode="decimal" v-model.number="draft[key]"
-                :min="FIELDS[key].min" :max="FIELDS[key].max" :step="FIELDS[key].step || 1"
-                class="w-24 bg-[#1a1a1a] border border-ror-border rounded px-2 py-1.5 text-sm text-white text-right focus:outline-none focus:border-ror-accent shrink-0" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 最近日誌 -->
-      <section v-if="st.logs?.length" class="bg-ror-card border border-ror-border rounded-xl p-4">
-        <button @click="showLogs = !showLogs" class="w-full flex items-center justify-between text-sm font-bold text-white">
-          <span>最近日誌</span>
-          <span class="text-ror-muted text-xs">{{ showLogs ? '收合' : '展開' }}</span>
-        </button>
-        <pre v-if="showLogs" class="mt-3 text-[11px] leading-relaxed text-gray-300 whitespace-pre-wrap break-words font-mono">{{ [...st.logs].reverse().join('\n') }}</pre>
-      </section>
-
-      <!-- 套用列 -->
-      <div v-if="dirtyKeys.length" class="fixed bottom-0 left-0 right-0 md:left-64 z-30 p-3 bg-ror-dark/95 backdrop-blur border-t border-ror-border">
-        <div class="max-w-3xl mx-auto flex items-center gap-3">
-          <span class="text-sm text-white flex-1">已修改 {{ dirtyKeys.length }} 項</span>
-          <button @click="resetDraft" class="px-4 py-2 rounded-lg text-sm text-white bg-white/5 border border-ror-border">取消</button>
-          <button @click="applyDraft" :disabled="saving" class="px-5 py-2 rounded-lg text-sm font-bold text-black bg-ror-accent hover:bg-ror-accent-hover disabled:opacity-50">
-            {{ saving ? '送出中…' : '套用' }}
-          </button>
         </div>
       </div>
 
@@ -240,7 +239,8 @@ const draft = reactive({})
 const commands = ref([])
 const busyCmd = ref('')
 const saving = ref(false)
-const showLogs = ref(false)
+const showSettings = ref(false)
+const tab = ref('logs')
 const toast = ref(null)
 const now = ref(Date.now())
 let pollTimer = null
@@ -350,7 +350,7 @@ const load = async (first = false) => {
   if (device.value) {
     const [{ data: sets }, { data: cmds }] = await Promise.all([
       supabase.from('rc_settings').select('*').eq('device_id', device.value.id),
-      supabase.from('rc_commands').select('*').eq('device_id', device.value.id).order('id', { ascending: false }).limit(8)
+      supabase.from('rc_commands').select('*').eq('device_id', device.value.id).order('id', { ascending: false }).limit(20)
     ])
     const prevDirty = new Set(dirtyKeys.value)
     for (const s of sets || []) settings[s.key] = s
@@ -401,6 +401,7 @@ const applyDraft = async () => {
   const err = results.find(r => r.error)?.error
   if (err) { showToast('送出失敗：' + err.message, false); return }
   showToast('已送出，等待 PC 套用')
+  showSettings.value = false
   await load()
   resetDraft()
 }
