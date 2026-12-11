@@ -350,7 +350,7 @@ const load = async (first = false) => {
   if (device.value) {
     const [{ data: sets }, { data: cmds }] = await Promise.all([
       supabase.from('rc_settings').select('*').eq('device_id', device.value.id),
-      supabase.from('rc_commands').select('*').eq('device_id', device.value.id).order('id', { ascending: false }).limit(20)
+      supabase.from('rc_commands').select('*').eq('device_id', device.value.id).order('id', { ascending: false }).limit(8)
     ])
     const prevDirty = new Set(dirtyKeys.value)
     for (const s of sets || []) settings[s.key] = s
