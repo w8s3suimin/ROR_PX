@@ -56,6 +56,8 @@
       </label>
     </div>
 
+    <FieldRow k="autoPickAfterPhase3" />
+
     <p class="text-xs text-ror-muted leading-relaxed">
       灰色區段是階段 3 之後：「超過階段 3 自動選卡」開啟時改用遊戲的自動選，關閉時不再開卡。
     </p>
@@ -66,6 +68,7 @@
 
 <script setup>
 import { inject, computed, ref } from 'vue'
+import FieldRow from './FieldRow.vue'
 import { FIELDS, PHASE_MAX_SEC, snapSec, limitPhase, nearestPhases, formatSec, labelRows, loadPhaseRange, savePhaseRange, neededRange } from '../../utils/remoteConfig'
 
 const PHASES = [

@@ -151,7 +151,7 @@ const feature = (id, title, f) => {
 }
 const GROUPS = [
   { title: '戰鬥', features: [
-    feature('cards', '超過階段 3 自動選卡', { toggle: 'autoPickAfterPhase3', fields: ['phase1Sec', 'phase1Interval', 'phase2Sec', 'phase2Interval', 'phase3Sec', 'phase3Interval'], }),
+    feature('cards', '階段開卡設定', { fields: ['phase1Sec', 'phase1Interval', 'phase2Sec', 'phase2Interval', 'phase3Sec', 'phase3Interval', 'autoPickAfterPhase3'] }),
     feature('patrol', '前期巡邏', { toggle: 'earlyPatrol', fields: ['earlyPatrolDuration', 'safeMonsterDist', 'earlyPatrolMaxDist'] }),
     feature('speed', '2 倍速', { key: 'speed2xAtSec', off: -1, on: 60, fields: ['speed2xAtSec'] }),
     feature('safezone', '尋找安全區', { toggle: 'safeZone', fields: ['safeZoneRatio', 'safeZoneRadius', 'safeZoneMaxDist'], note: '巡邏結束後走到障礙物多、怪物生不出來的位置。' }),
@@ -213,7 +213,7 @@ const rejected = f => f.keys.some(k => rc.settings[k]?.error && !rc.settings[k]?
 const summary = (f) => {
   const d = rc.draft
   switch (f.id) {
-    case 'cards': return d.phase1Sec === undefined ? '' : `${d.phase1Interval}／${d.phase2Interval}／${d.phase3Interval} 秒開卡`
+    case 'cards': return d.phase1Sec === undefined ? '' : `${d.phase1Interval}／${d.phase2Interval}／${d.phase3Interval} 秒開卡・自動選${d.autoPickAfterPhase3 ? '開啟' : '關閉'}`
     case 'patrol': return d.earlyPatrolDuration === undefined ? '' : `${d.earlyPatrolDuration} 秒`
     case 'speed': return isOn(f) ? `第 ${d.speed2xAtSec} 秒開啟` : '不開'
     case 'magnet': return d.magnetInterval === undefined ? '' : `每 ${d.magnetInterval} 秒`
