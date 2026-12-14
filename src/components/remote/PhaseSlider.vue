@@ -3,8 +3,14 @@
     <p class="text-xs text-ror-muted leading-relaxed">拖動三個點設定各階段到第幾分幾秒為止；靠近整數分鐘會自動吸附。</p>
 
     <div class="bg-black/30 rounded-lg px-4 pt-3 pb-2">
-      <div class="flex justify-between text-[10px] text-ror-muted mb-1">
-        <span>0:00</span><span>戰鬥時間</span><span>{{ formatSec(PHASE_MAX_SEC) }}</span>
+      <div class="flex justify-between items-center text-[10px] text-ror-muted mb-1">
+        <span>0:00　戰鬥時間</span>
+        <label class="flex items-center gap-1">
+          拉桿範圍
+          <select :value="max" @change="setRange" class="rc-input !py-0.5 !px-1 !text-xs">
+            <option v-for="m in 14" :key="m" :value="m * 60" :disabled="m * 60 < needed">{{ formatSec(m * 60) }}</option>
+          </select>
+        </label>
       </div>
 
       <!-- 拉桿本體：整條都可按，會移動最近的點 -->
@@ -14,10 +20,10 @@
         </div>
         <!-- 每分鐘的刻度 -->
         <div class="absolute inset-x-0 top-1/2 mt-2 h-1.5 pointer-events-none">
-          <span v-for="m in 15" :key="m" class="absolute w-px h-full bg-white/20" :style="{ left: ((m - 1) * 60 / PHASE_MAX_SEC) * 100 + '%' }"></span>
+          <span v-for="m in max / 60 + 1" :key="m" class="absolute w-px h-full bg-white/20" :style="{ left: ((m - 1) * 60 / max) * 100 + '%' }"></span>
         </div>
         <div v-for="(p, i) in PHASES" :key="p.n" role="slider" tabindex="0" :aria-label="`階段 ${p.n} 結束時間`"
-          aria-valuemin="0" :aria-valuemax="PHASE_MAX_SEC" :aria-valuenow="values[i]" :aria-valuetext="formatSec(values[i])"
+          aria-valuemin="0" :aria-valuemax="max" :aria-valuenow="values[i]" :aria-valuetext="formatSec(values[i])"
           @keydown="key($event, i)"
           class="absolute top-1/2 w-6 h-6 -ml-3 -mt-3 rounded-full border-2 border-white text-[11px] font-bold text-black flex items-center justify-center shadow focus:outline-none focus:ring-2 focus:ring-white/70"
           :class="active === i ? 'scale-125 z-10' : ''" :style="{ left: pct(i) + '%', background: p.color }">
@@ -60,7 +66,7 @@
 
 <script setup>
 import { inject, computed, ref } from 'vue'
-import { FIELDS, PHASE_MAX_SEC, snapSec, limitPhase, nearestPhases, formatSec, labelRows } from '../../utils/remoteConfig'
+import { FIELDS, PHASE_MAX_SEC, snapSec, limitPhase, nearestPhases, formatSec, labelRows, loadPhaseRange, savePhaseRange, neededRange } from '../../utils/remoteConfig'
 
 const PHASES = [
   { n: 1, sec: 'phase1Sec', interval: 'phase1Interval', color: '#3b82f6' },
@@ -69,8 +75,17 @@ const PHASES = [
 ]
 const rc = inject('rc')
 const values = computed(() => PHASES.map(p => Number(rc.draft[p.sec]) || 0))
+// 拉桿範圍：使用者自選，但至少要放得下目前的值；拖動中固定不變，避免刻度跟著跳
+const range = ref(loadPhaseRange())
+const frozen = ref(0)
+const needed = computed(() => neededRange(values.value))
+const max = computed(() => frozen.value || Math.max(range.value, needed.value))
+const setRange = (e) => {
+  range.value = Number(e.target.value)
+  savePhaseRange(range.value)
+}
 // 超過 14:00 的舊值停在最右端（標籤仍顯示實際時間，沒拖動就不會改）
-const pct = i => i < 0 ? 0 : (Math.min(PHASE_MAX_SEC, values.value[i]) / PHASE_MAX_SEC) * 100
+const pct = i => i < 0 ? 0 : (Math.min(max.value, values.value[i]) / max.value) * 100
 const rows = computed(() => labelRows(PHASES.map((_, i) => pct(i))))
 const keys = PHASES.flatMap(p => [p.sec, p.interval])
 const pending = computed(() => keys.some(k => rc.settings[k]?.desired_at))
@@ -83,7 +98,7 @@ let downSec = 0
 
 const secAt = (e) => {
   const r = track.value.getBoundingClientRect()
-  return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * PHASE_MAX_SEC
+  return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * max.value
 }
 const set = (i, v) => {
   const next = limitPhase(values.value, i, v)
@@ -91,6 +106,7 @@ const set = (i, v) => {
 }
 const start = (e) => {
   e.currentTarget.setPointerCapture(e.pointerId)
+  frozen.value = max.value
   downSec = secAt(e)
   candidates = nearestPhases(values.value, downSec)
   active.value = candidates.length === 1 ? candidates[0] : null
@@ -111,11 +127,12 @@ const drag = (e) => {
 const stop = () => {
   candidates = []
   active.value = null
+  frozen.value = 0
 }
 const key = (e, i) => {
   const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -60, PageUp: 60 }[e.key]
   if (!step) return
   e.preventDefault()
-  set(i, Math.min(PHASE_MAX_SEC, Math.max(0, values.value[i] + step)))
+  set(i, Math.min(max.value, Math.max(0, values.value[i] + step)))
 }
 </script>

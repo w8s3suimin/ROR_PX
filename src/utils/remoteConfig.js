@@ -103,7 +103,9 @@ export const normalize = (key, v) => {
 }
 
 // ---------- 開卡階段拉桿 ----------
-export const PHASE_MAX_SEC = 840      // 拉桿最右端 14:00
+export const PHASE_MAX_SEC = 840      // 拉桿範圍最大 14:00
+const PHASE_DEFAULT_SEC = 300         // 預設範圍 5:00
+const PHASE_RANGE_KEY = 'ros_phase_range' // 只存在這台裝置的瀏覽器，不送到 PC
 const PHASE_STEP = 5
 const PHASE_MAGNET = 10               // 距整數分鐘這麼近就吸過去
 
@@ -113,6 +115,19 @@ export const snapSec = (raw) => {
   const minute = Math.round(v / 60) * 60
   return Math.abs(v - minute) <= PHASE_MAGNET ? minute : Math.round(v / PHASE_STEP) * PHASE_STEP
 }
+export const loadPhaseRange = () => {
+  try {
+    const v = Number(localStorage.getItem(PHASE_RANGE_KEY))
+    if (v >= 60 && v <= PHASE_MAX_SEC && v % 60 === 0) return v
+  } catch { /* 無法讀取時用預設值 */ }
+  return PHASE_DEFAULT_SEC
+}
+export const savePhaseRange = (v) => {
+  try { localStorage.setItem(PHASE_RANGE_KEY, String(v)) } catch { /* 存不了就只在這次有效 */ }
+}
+// 目前的值一定要放得進拉桿，所需的最小範圍（整數分鐘）
+export const neededRange = values => Math.min(PHASE_MAX_SEC, Math.max(60, ...values.map(v => Math.ceil((Number(v) || 0) / 60) * 60)))
+
 // 把第 i 個點移到 v：不能越過前後的點
 export const limitPhase = (values, i, v) => {
   const low = i > 0 ? clampSec(values[i - 1]) : 0
