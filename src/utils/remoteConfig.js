@@ -101,3 +101,42 @@ export const normalize = (key, v) => {
     default: return v == null ? '' : String(v)
   }
 }
+
+// ---------- 開卡階段拉桿 ----------
+export const PHASE_MAX_SEC = 840      // 拉桿最右端 14:00
+const PHASE_STEP = 5
+const PHASE_MAGNET = 10               // 距整數分鐘這麼近就吸過去
+
+const clampSec = v => Math.min(PHASE_MAX_SEC, Math.max(0, Number(v) || 0))
+export const snapSec = (raw) => {
+  const v = clampSec(raw)
+  const minute = Math.round(v / 60) * 60
+  return Math.abs(v - minute) <= PHASE_MAGNET ? minute : Math.round(v / PHASE_STEP) * PHASE_STEP
+}
+// 把第 i 個點移到 v：不能越過前後的點
+export const limitPhase = (values, i, v) => {
+  const low = i > 0 ? clampSec(values[i - 1]) : 0
+  const high = i < values.length - 1 ? clampSec(values[i + 1]) : PHASE_MAX_SEC
+  return Math.max(low, Math.min(v, Math.max(low, high)))
+}
+// 按下時離指標最近的點；重疊時回傳多個，等拖曳方向決定
+export const nearestPhases = (values, v) => {
+  const dist = values.map(x => Math.abs(clampSec(x) - v))
+  const min = Math.min(...dist)
+  return dist.map((d, i) => [d, i]).filter(([d]) => d === min).map(([, i]) => i)
+}
+export const formatSec = (v) => {
+  const n = Math.round(Number(v) || 0)
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`
+}
+// 點下方的時間標籤：太靠近就往下排一列。percents 需由小到大
+export const labelRows = (percents, width = 13) => {
+  const last = []
+  return percents.map((p) => {
+    const x = p * (1 - width / 100)
+    let row = 0
+    while (last[row] !== undefined && x - last[row] < width) row++
+    last[row] = x
+    return row
+  })
+}

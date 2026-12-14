@@ -43,6 +43,33 @@
               <p v-else-if="rc.settings.do_profile.error" class="text-[11px] text-red-400 mt-1 break-words">上次未完成：{{ rc.settings.do_profile.error }}</p>
             </div>
 
+            <!-- 關卡目標：常用，直接放首頁 -->
+            <div v-if="rc.settings.autoLoop" class="bg-black/30 rounded-lg pl-3 pr-2 py-2.5 mb-4" :class="LOOP_KEYS.some(rc.isDirty) ? 'ring-1 ring-ror-accent/60' : ''">
+              <div class="flex items-center gap-2 mb-2">
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-sm font-bold text-white">關卡目標</h3>
+                  <div v-if="LOOP_KEYS.some(k => rc.settings[k]?.desired_at)" class="text-[11px] text-ror-accent">等待 PC 套用</div>
+                  <div v-else class="text-[11px] text-ror-muted">開啟後自動循環</div>
+                </div>
+                <Toggle v-model="rc.draft.autoLoop" label="自動循環" />
+                <button disabled aria-label="關卡目標沒有其他細節設定" class="rc-more">···</button>
+              </div>
+              <div class="grid grid-cols-[1fr_1.2fr_2fr] gap-1.5 pr-1">
+                <label v-for="k in STAGE_KEYS" :key="k" v-show="rc.settings[k]" class="min-w-0">
+                  <span class="block text-[11px] text-ror-muted mb-0.5">{{ FIELDS[k].label }}</span>
+                  <select v-model="rc.draft[k]" class="rc-input w-full !px-1 !text-xs sm:!text-sm">
+                    <option v-for="o in rc.optionsFor(k)" :key="o" :value="o">{{ o }}</option>
+                  </select>
+                </label>
+              </div>
+              <p v-for="k in LOOP_KEYS.filter(k => rc.settings[k]?.error && !rc.settings[k]?.desired_at)" :key="k" class="text-[11px] text-red-400 mt-1 break-words">
+                {{ FIELDS[k].label }}上次被拒絕：{{ rc.settings[k].error }}
+              </p>
+              <p v-if="rc.draft.targetLap === '進度速通'" class="text-[11px] text-ror-muted mt-2 leading-relaxed">
+                進度速通：在指定章節內自動打最高的開放主線關卡（主線打完才打特殊關），戰力不足自動停止。
+              </p>
+            </div>
+
             <div v-for="g in GROUPS" :key="g.title" class="mb-4 last:mb-0">
               <h3 class="rc-title">{{ g.title }}</h3>
               <div class="space-y-2">
@@ -55,8 +82,8 @@
                     <div v-else-if="summary(f)" class="text-[11px] text-ror-muted truncate">{{ summary(f) }}</div>
                   </div>
                   <Toggle v-if="f.toggle" :model-value="isOn(f)" :label="f.title" @update:model-value="setOn(f, $event)" />
-                  <button @click="go(f.id)" :aria-label="f.title + ' 細節設定'"
-                    class="w-10 h-8 shrink-0 rounded-lg border border-ror-border bg-white/5 text-white text-sm font-bold hover:bg-white/10">···</button>
+                  <button @click="go(f.id)" :disabled="!hasDetail(f)" :aria-label="f.title + (hasDetail(f) ? ' 細節設定' : ' 沒有其他細節設定')"
+                    class="rc-more">···</button>
                 </div>
               </div>
             </div>
@@ -73,6 +100,7 @@
 
           <div ref="subBody" class="overflow-y-auto overscroll-contain flex-1 px-4 py-3">
             <SkillPage v-if="page?.id === 'skill'" />
+            <PhaseSlider v-else-if="page?.id === 'cards'" />
             <ChestPage v-else-if="page?.id === 'chest'" />
             <div v-else-if="page" :key="page.id" class="space-y-2">
               <FieldRow v-for="k in page.fields" :key="k" :k="k" />
@@ -101,6 +129,7 @@ import FieldRow from './FieldRow.vue'
 import ActionButton from './ActionButton.vue'
 import SkillPage from './SkillPage.vue'
 import ChestPage from './ChestPage.vue'
+import PhaseSlider from './PhaseSlider.vue'
 import { FIELDS } from '../../utils/remoteConfig'
 
 const emit = defineEmits(['close'])
@@ -110,6 +139,8 @@ const CARD_PAGES = [
   { id: 'skill', title: '技能卡選擇', key: 'skillMustHaveList', keys: ['skillMustHaveList', 'skillLearnNewList', 'skillLearnThenBanish', 'skillBanishOnly', 'skillPriorityTiers', 'skillAllowRerollAll'] },
   { id: 'chest', title: '寶箱卡選擇', key: 'chestCategoryItems', keys: ['chestDeityReplaceMode', 'chestCategoryItems', 'chestRerollTypes', 'chestAllowRerollAll'] }
 ]
+const STAGE_KEYS = ['targetChapter', 'targetLap', 'targetStage']
+const LOOP_KEYS = ['autoLoop', ...STAGE_KEYS]
 const testPush = { action: 'do_test_discord', label: '測試推播' }
 
 // toggle：布林設定的鍵；off / on：用數值表示開關的功能（關閉值、重新開啟時的預設值）
@@ -119,9 +150,8 @@ const feature = (id, title, f) => {
   return { id, title, ...f, toggle: toggleKey, fields, key: f.key || f.toggle || fields[0], keys: [...new Set([toggleKey, ...fields].filter(Boolean))] }
 }
 const GROUPS = [
-  { title: '循環與戰鬥', features: [
-    feature('loop', '自動循環', { toggle: 'autoLoop', fields: ['targetChapter', 'targetLap', 'targetStage'], note: '難度選「進度速通」時，會在指定章節內自動打最高的開放主線關卡（主線打完才打特殊關），戰力不足自動停止。' }),
-    feature('cards', '超過階段 3 自動選卡', { toggle: 'autoPickAfterPhase3', fields: ['phase1Sec', 'phase1Interval', 'phase2Sec', 'phase2Interval', 'phase3Sec', 'phase3Interval'], note: '戰鬥中依這三個階段的時間自動開技能卡。開關控制超過階段 3 之後是否改用遊戲的自動選。' }),
+  { title: '戰鬥', features: [
+    feature('cards', '超過階段 3 自動選卡', { toggle: 'autoPickAfterPhase3', fields: ['phase1Sec', 'phase1Interval', 'phase2Sec', 'phase2Interval', 'phase3Sec', 'phase3Interval'], }),
     feature('patrol', '前期巡邏', { toggle: 'earlyPatrol', fields: ['earlyPatrolDuration', 'safeMonsterDist', 'earlyPatrolMaxDist'] }),
     feature('speed', '2 倍速', { key: 'speed2xAtSec', off: -1, on: 60, fields: ['speed2xAtSec'] }),
     feature('safezone', '尋找安全區', { toggle: 'safeZone', fields: ['safeZoneRatio', 'safeZoneRadius', 'safeZoneMaxDist'], note: '巡邏結束後走到障礙物多、怪物生不出來的位置。' }),
@@ -130,7 +160,7 @@ const GROUPS = [
   { title: '節奏', features: [
     feature('fatigue', '疲勞模擬', { toggle: 'fatigueEnabled', fields: ['humanSpeedScale', 'walkInputMode'] }),
     feature('usage', '24 小時使用上限', { key: 'usageLimitHours', off: 0, on: 14, fields: ['usageLimitHours'] }),
-    feature('gift', '抽換禮物自動抽', { toggle: 'giftDrawEnabled', note: '節慶「抽換禮物」介面開著時自動連續抽。沒有其他細節設定。' })
+    feature('gift', '抽換禮物自動抽', { toggle: 'giftDrawEnabled' })
   ] },
   { title: '通知', features: [
     feature('dcEnter', '進入關卡通知', { toggle: 'discordNotifyEnter', fields: ['discordWebhookUrl', 'threadIdActivity'], actions: [testPush], note: 'Webhook 與討論串只能寫入，網頁看不到目前內容。修改後先按套用再測試。' }),
@@ -178,11 +208,11 @@ const setOn = (f, on) => {
   const prev = lastValue[f.key] ?? Number(rc.valueOf(f.key))
   rc.draft[f.key] = prev !== f.off && Number.isFinite(prev) ? prev : f.on
 }
+const hasDetail = f => f.fields.some(k => rc.settings[k]) || (f.actions || []).some(a => rc.settings[a.action])
 const rejected = f => f.keys.some(k => rc.settings[k]?.error && !rc.settings[k]?.desired_at)
 const summary = (f) => {
   const d = rc.draft
   switch (f.id) {
-    case 'loop': return [d.targetChapter, d.targetLap, d.targetStage].filter(Boolean).join('・')
     case 'cards': return d.phase1Sec === undefined ? '' : `${d.phase1Interval}／${d.phase2Interval}／${d.phase3Interval} 秒開卡`
     case 'patrol': return d.earlyPatrolDuration === undefined ? '' : `${d.earlyPatrolDuration} 秒`
     case 'speed': return isOn(f) ? `第 ${d.speed2xAtSec} 秒開啟` : '不開'
@@ -244,5 +274,6 @@ onUnmounted(() => { document.body.style.overflow = prevOverflow })
 .rc-input { @apply bg-[#1a1a1a] border border-ror-border rounded px-2 py-1.5 text-sm text-white focus:outline-none focus:border-ror-accent disabled:opacity-40; }
 .rc-item { @apply flex items-center gap-1 bg-black/30 rounded-lg pl-2 pr-1 py-1 text-xs; }
 .rc-icon { @apply w-8 h-8 shrink-0 rounded text-ror-muted hover:bg-white/10 disabled:opacity-25; }
+.rc-more { @apply w-10 h-8 shrink-0 rounded-lg border border-ror-border bg-white/5 text-white text-sm font-bold hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-white/5 disabled:cursor-not-allowed; }
 .rc-add { @apply px-3 rounded bg-green-600 text-white font-bold shrink-0 disabled:opacity-40; }
 </style>
