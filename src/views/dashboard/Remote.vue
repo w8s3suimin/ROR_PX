@@ -136,100 +136,25 @@
         </template>
       </section>
 
-      <!-- 設定彈窗 -->
-      <div v-if="showSettings" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70" @click.self="showSettings = false">
-        <div class="bg-ror-card border border-ror-border rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[88vh] flex flex-col shadow-2xl">
-          <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-ror-border/60 shrink-0">
-            <div class="min-w-0">
-              <h2 class="text-sm font-bold text-white">參數設定</h2>
-              <p class="text-[11px] truncate" :class="pendingCount ? 'text-ror-accent' : 'text-ror-muted'">
-                {{ pendingCount ? `${pendingCount} 項等待 PC 套用中…` : dirtyKeys.length ? `已修改 ${dirtyKeys.length} 項，按套用送出` : '修改後按套用送出' }}
-              </p>
-            </div>
-            <button @click="showSettings = false" aria-label="關閉" class="text-ror-muted hover:text-white text-xl leading-none px-2">✕</button>
-          </div>
+      <SettingsSheet v-if="showSettings" @close="showSettings = false" />
 
-          <div class="overflow-y-auto px-4 py-3 flex-1">
-            <div v-for="group in GROUPS" :key="group.title" class="mb-4 last:mb-0">
-              <h3 class="text-xs font-bold text-ror-muted uppercase tracking-wider mb-2">{{ group.title }}</h3>
-              <div class="space-y-2">
-                <div v-for="key in group.keys" :key="key" v-show="settings[key]"
-                  class="flex items-center justify-between gap-3 bg-black/30 rounded-lg px-3 py-2.5"
-                  :class="isDirty(key) ? 'ring-1 ring-ror-accent/60' : ''">
-                  <div class="min-w-0">
-                    <div class="text-sm text-white">{{ FIELDS[key].label }}</div>
-                    <div v-if="settings[key]?.desired_at" class="text-[11px] text-ror-accent">等待 PC 套用：{{ showValue(key, settings[key].desired) }}</div>
-                    <div v-else-if="settings[key]?.error" class="text-[11px] text-red-400 break-words">上次被拒絕：{{ settings[key].error }}</div>
-                  </div>
-
-                  <button v-if="FIELDS[key].type === 'bool'" @click="draft[key] = !draft[key]"
-                    class="relative w-12 h-7 rounded-full transition shrink-0"
-                    :class="draft[key] ? 'bg-green-500' : 'bg-gray-600'">
-                    <span class="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" :class="draft[key] ? 'left-6' : 'left-1'"></span>
-                  </button>
-
-                  <select v-else-if="FIELDS[key].type === 'select'" v-model="draft[key]"
-                    class="bg-[#1a1a1a] border border-ror-border rounded px-2 py-1.5 text-sm text-white focus:outline-none focus:border-ror-accent max-w-[55%]">
-                    <option v-for="o in optionsFor(key)" :key="o" :value="o">{{ o }}</option>
-                  </select>
-
-                  <input v-else type="number" inputmode="decimal" v-model.number="draft[key]"
-                    :min="FIELDS[key].min" :max="FIELDS[key].max" :step="FIELDS[key].step || 1"
-                    class="w-24 bg-[#1a1a1a] border border-ror-border rounded px-2 py-1.5 text-sm text-white text-right focus:outline-none focus:border-ror-accent shrink-0" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2 px-4 py-3 border-t border-ror-border/60 shrink-0">
-            <button @click="resetDraft" :disabled="!dirtyKeys.length" class="px-4 py-2 rounded-lg text-sm text-white bg-white/5 border border-ror-border disabled:opacity-40">取消修改</button>
-            <button @click="applyDraft" :disabled="saving || !dirtyKeys.length"
-              class="flex-1 py-2 rounded-lg text-sm font-bold text-black bg-ror-accent hover:bg-ror-accent-hover disabled:bg-gray-600 disabled:text-gray-300 transition">
-              {{ saving ? '送出中…' : dirtyKeys.length ? `套用 (${dirtyKeys.length})` : '套用' }}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full text-sm font-bold shadow-lg"
+      <div v-if="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[110] px-4 py-2 rounded-full text-sm font-bold shadow-lg"
         :class="toast.ok ? 'bg-green-500 text-black' : 'bg-red-500 text-white'">{{ toast.text }}</div>
     </template>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, provide, onMounted, onUnmounted } from 'vue'
 import { supabase } from '../../utils/supabase'
 import { isOwner } from '../../utils/owner'
 import { computeUsageWindow, buildUsageBar } from '../../utils/usageWindow'
+import { FIELDS, normalize } from '../../utils/remoteConfig'
+import SettingsSheet from '../../components/remote/SettingsSheet.vue'
 
 const POLL_MS = 5000
 const ONLINE_SEC = 45
-const FIELDS = {
-  autoLoop: { label: '自動循環', type: 'bool' },
-  targetChapter: { label: '章節', type: 'select' },
-  targetLap: { label: '難度', type: 'select' },
-  targetStage: { label: '關卡', type: 'select' },
-  usageLimitHours: { label: '24 小時上限（時，0 = 不限）', type: 'number', min: 0, max: 24, step: 0.5 },
-  fatigueEnabled: { label: '疲勞模擬', type: 'bool' },
-  humanSpeedScale: { label: '操作速度倍率', type: 'number', min: 0.5, max: 3.5, step: 0.1 },
-  walkInputMode: { label: '移動方式', type: 'select' },
-  autoMagnet: { label: '自動拾取', type: 'bool' },
-  magnetInterval: { label: '拾取間隔（秒）', type: 'number', min: 10, max: 3600 },
-  earlyPatrol: { label: '前期巡邏', type: 'bool' },
-  earlyPatrolDuration: { label: '巡邏時長（秒）', type: 'number', min: 0, max: 600 },
-  speed2xAtSec: { label: '2 倍速時機（秒，-1 不開、0 進場直接開）', type: 'number', min: -1, max: 3600 },
-  discordNotifyEnter: { label: '通知：動態', type: 'bool' },
-  discordNotifySettlement: { label: '通知：結算', type: 'bool' }
-}
-const GROUPS = [
-  { title: '循環', keys: ['autoLoop', 'targetChapter', 'targetLap', 'targetStage'] },
-  { title: '節奏', keys: ['usageLimitHours', 'fatigueEnabled', 'humanSpeedScale', 'walkInputMode'] },
-  { title: '移動', keys: ['autoMagnet', 'magnetInterval', 'earlyPatrol', 'earlyPatrolDuration', 'speed2xAtSec'] },
-  { title: '通知', keys: ['discordNotifyEnter', 'discordNotifySettlement'] }
-]
 const CMD_LABELS = { pause: '暫停', resume: '繼續', reset_fatigue: '重置疲勞', reset_usage: '重置時數' }
-const WALK_LABELS = { HYBRID: 'HYBRID', WASD: 'WASD', CANVAS_CLICK: 'CANVAS_CLICK' }
 
 const allowed = ref(false)
 const loading = ref(true)
@@ -308,11 +233,12 @@ const versionInfo = computed(() => {
 const pendingCount = computed(() => Object.values(settings).filter(s => s.desired_at).length)
 
 const optionsFor = (key) => {
+  if (FIELDS[key].options) return FIELDS[key].options
   const chapters = meta.value.chapters || []
   if (key === 'targetChapter') return chapters.map(c => c.name)
   if (key === 'targetStage') return chapters.find(c => c.name === draft.targetChapter)?.stages || []
   if (key === 'targetLap') return meta.value.laps || []
-  if (key === 'walkInputMode') return meta.value.walkModes || Object.keys(WALK_LABELS)
+  if (key === 'walkInputMode') return meta.value.walkModes || []
   return []
 }
 
@@ -322,21 +248,24 @@ const effectiveValue = (key) => {
   if (!s) return undefined
   return s.desired_at ? s.desired : s.current
 }
-const normalize = (key, v) => {
-  const t = FIELDS[key].type
-  if (t === 'bool') return v === true || v === 1 || v === '1'
-  if (t === 'number') return Number(v)
-  return v == null ? '' : String(v)
+const isDirty = (key) => {
+  if (!settings[key] || !FIELDS[key] || draft[key] === undefined) return false
+  if (FIELDS[key].type === 'secret') return draft[key] !== null
+  return JSON.stringify(normalize(key, draft[key])) !== JSON.stringify(normalize(key, effectiveValue(key)))
 }
-const isDirty = (key) => settings[key] && draft[key] !== undefined && normalize(key, draft[key]) !== normalize(key, effectiveValue(key))
 const dirtyKeys = computed(() => Object.keys(FIELDS).filter(isDirty))
-const showValue = (key, v) => FIELDS[key].type === 'bool' ? (v ? '開' : '關') : String(v)
 
 const resetDraft = () => {
   for (const key of Object.keys(FIELDS)) {
     if (settings[key]) draft[key] = normalize(key, effectiveValue(key))
   }
 }
+
+// 使用中的設定檔（角色設定隨它切換）
+const profile = computed(() => {
+  const name = String(settings.activeProfile?.current || '')
+  return { name, cls: name.replace(/-\d+$/, ''), list: settings.profileList?.current || [] }
+})
 
 const showToast = (text, ok = true) => {
   toast.value = { text, ok }
@@ -353,7 +282,10 @@ const load = async (first = false) => {
       supabase.from('rc_commands').select('*').eq('device_id', device.value.id).order('id', { ascending: false }).limit(8)
     ])
     const prevDirty = new Set(dirtyKeys.value)
+    const prevProfile = profile.value.name
     for (const s of sets || []) settings[s.key] = s
+    // PC 換了設定檔時，舊的草稿已不適用
+    if (prevProfile && profile.value.name !== prevProfile) prevDirty.clear()
     commands.value = cmds || []
     // 沒在編輯的欄位跟著 PC 最新值更新
     for (const key of Object.keys(FIELDS)) {
@@ -379,32 +311,47 @@ const confirmResetUsage = () => {
 
 const applyDraft = async () => {
   const keys = [...dirtyKeys.value]
-  if (!keys.length) return
+  if (!keys.length) return false
   // 章節變更時，關卡也一併送出，讓 PC 端一起檢查
   if (keys.includes('targetChapter') && !keys.includes('targetStage')) keys.push('targetStage')
   for (const key of keys) {
     const f = FIELDS[key]
     if (f.type === 'number') {
       const n = Number(draft[key])
-      if (!isFinite(n) || n < f.min || n > f.max) { showToast(`${f.label} 需在 ${f.min}～${f.max}`, false); return }
+      if (draft[key] === '' || !isFinite(n) || n < f.min || n > f.max) { showToast(`${f.label} 需在 ${f.min}～${f.max}`, false); return false }
     }
-    if (f.type === 'select' && !optionsFor(key).includes(draft[key])) { showToast(`請選擇${f.label}`, false); return }
+    if (f.type === 'select' && !optionsFor(key).includes(draft[key])) { showToast(`請選擇${f.label}`, false); return false }
   }
   saving.value = true
   const at = new Date().toISOString()
-  const results = await Promise.all(keys.map(key => {
-    const f = FIELDS[key]
-    const value = f.type === 'bool' ? !!draft[key] : f.type === 'number' ? Number(draft[key]) : draft[key]
-    return supabase.from('rc_settings').update({ desired: value, desired_at: at }).eq('device_id', device.value.id).eq('key', key)
-  }))
+  const results = await Promise.all(keys.map(key =>
+    supabase.from('rc_settings').update({ desired: normalizeOut(key), desired_at: at }).eq('device_id', device.value.id).eq('key', key)
+  ))
   saving.value = false
   const err = results.find(r => r.error)?.error
-  if (err) { showToast('送出失敗：' + err.message, false); return }
+  if (err) { showToast('送出失敗：' + err.message, false); return false }
   showToast('已送出，等待 PC 套用')
-  showSettings.value = false
   await load()
   resetDraft()
+  return true
 }
+const normalizeOut = (key) => FIELDS[key].type === 'secret' ? draft[key] : normalize(key, draft[key])
+
+// 按鈕類操作：PC 超過 10 分鐘才收到會直接作廢
+const sendAction = async (key, value, label) => {
+  if (!device.value) return
+  const { error } = await supabase.from('rc_settings')
+    .update({ desired: { ...value, n: Date.now() }, desired_at: new Date().toISOString() })
+    .eq('device_id', device.value.id).eq('key', key)
+  if (error) { showToast('送出失敗：' + error.message, false); return }
+  showToast(`已送出「${label}」`)
+  load()
+}
+
+provide('rc', reactive({
+  settings, draft, meta, profile, dirtyKeys, pendingCount, saving,
+  optionsFor, isDirty, valueOf: effectiveValue, resetDraft, applyDraft, sendAction
+}))
 
 // 換章節時，若關卡不在新章節內就改成第一關
 watch(() => draft.targetChapter, () => {
