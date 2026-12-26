@@ -55,6 +55,7 @@ export const FIELDS = {
   vaultTrigger: { label: '觸發時機', type: 'select', options: ['TOAST', 'CHECK', 'ALWAYS'], optionLabels: { TOAST: '看到轉化通知才存', CHECK: '回大廳看背包，有才存', ALWAYS: '每次回大廳都去存' } },
   vaultQualities: { label: '要存的品質', type: 'checks' },
   vaultTags: { label: '要存的標籤（全不選 = 只看品質）', type: 'checks' },
+  vaultItems: { label: '自訂存倉清單', type: 'vitems' },
   sellEnabled: bool('清包包'),
   sellQualities: { label: '要販賣的品質', type: 'checks' },
 
@@ -91,6 +92,7 @@ export const normalize = (key, v) => {
         : key === 'vaultTags' ? list.sort() : list.map(Number).sort((a, b) => a - b)
     }
     case 'list': return (v || []).map(String)
+    case 'vitems': return (v || []).map(x => ({ id: Number(x.id) || 0, name: String(x.name ?? ''), q: String(x.q ?? x.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 30) }))
     case 'must': return (v || []).map(pair)
     case 'tiers': return [1, 2, 3, 4, 5, 6, 7]
       .map(p => ({ priority: p, items: (v || []).filter(t => Number(t.priority) === p).flatMap(t => t.items || []).map(pair) }))

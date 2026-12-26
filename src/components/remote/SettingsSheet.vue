@@ -105,6 +105,7 @@
             <div v-else-if="page" :key="page.id" class="space-y-2">
               <FieldRow v-for="k in page.fields" :key="k" :k="k" />
               <p v-if="page.note" class="text-xs text-ror-muted leading-relaxed py-1">{{ page.note }}</p>
+              <VaultItemsPage v-if="page.id === 'vault'" />
               <ActionButton v-for="a in page.actions || []" :key="a.action" v-bind="a" />
             </div>
           </div>
@@ -129,6 +130,7 @@ import FieldRow from './FieldRow.vue'
 import ActionButton from './ActionButton.vue'
 import SkillPage from './SkillPage.vue'
 import ChestPage from './ChestPage.vue'
+import VaultItemsPage from './VaultItemsPage.vue'
 import PhaseSlider from './PhaseSlider.vue'
 import { FIELDS } from '../../utils/remoteConfig'
 
@@ -147,7 +149,7 @@ const testPush = { action: 'do_test_discord', label: '測試推播' }
 const feature = (id, title, f) => {
   const toggleKey = f.toggle || (f.off !== undefined ? f.key : null)
   const fields = f.fields || []
-  return { id, title, ...f, toggle: toggleKey, fields, key: f.key || f.toggle || fields[0], keys: [...new Set([toggleKey, ...fields].filter(Boolean))] }
+  return { id, title, ...f, toggle: toggleKey, fields, key: f.key || f.toggle || fields[0], keys: [...new Set([toggleKey, ...fields, ...(f.extraKeys || [])].filter(Boolean))] }
 }
 const GROUPS = [
   { title: '戰鬥', features: [
@@ -168,8 +170,8 @@ const GROUPS = [
     feature('alert', '停滯警報', { toggle: 'alertGamePaused', fields: ['alertPauseSeconds', 'alertConsecutiveDeaths', 'threadIdAlert'], actions: [testPush] })
   ] },
   { title: '貴重裝備', features: [
-    feature('vault', '貴重裝備存倉庫', { toggle: 'vaultEnabled', fields: ['vaultTrigger', 'vaultQualities', 'vaultTags'],
-      note: '品質與標籤要同時符合才會存。需開啟自動循環。測試要先暫停、角色在大廳；測試使用 PC 上已套用的規則。',
+    feature('vault', '貴重裝備存倉庫', { toggle: 'vaultEnabled', fields: ['vaultTrigger', 'vaultQualities', 'vaultTags'], extraKeys: ['vaultItems'],
+      note: '通用規則：品質與標籤要同時符合才會存；指定裝備清單（下方）搜尋到的也會存，但只有「會去存倉庫」時才會跑，想每次檢查請把觸發時機設成每次回大廳都去存。需開啟自動循環。測試要先暫停、角色在大廳；測試使用 PC 上已套用的規則。',
       actions: [{ action: 'do_test_vault', label: '測試一輪（存倉庫→販賣→回原位）', confirmText: '測試可能會販賣裝備，確定要開始嗎？' }, { action: 'do_test_stop', label: '停止測試' }] }),
     feature('sell', '清包包（販賣）', { toggle: 'sellEnabled', fields: ['sellQualities'], note: '存完倉庫後把能賣的裝備賣掉。穿著、上鎖、已精煉或升星的裝備不會被賣。' })
   ] },
