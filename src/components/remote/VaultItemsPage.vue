@@ -37,10 +37,14 @@
         <option v-for="(label, key) in SLOTS" :key="key" :value="key">{{ label }}</option>
       </select>
     </div>
+    <div v-if="slot === 'weapon'" class="flex flex-wrap gap-1 mb-2">
+      <button v-for="(label, key) in WTYPES" :key="key" class="px-2 py-1 rounded text-[11px] border"
+        :class="wtype === key ? 'border-ror-accent text-ror-accent' : 'border-ror-border text-ror-muted'" @click="wtype = wtype === key ? '' : key">{{ label }}</button>
+    </div>
     <p v-if="loadError" class="text-xs text-red-400">{{ loadError }}</p>
     <ul class="space-y-1">
       <li v-for="e in shown" :key="e[0]" class="rc-item">
-        <span class="text-white flex-1 min-w-0 break-words">{{ e[1] }}<span class="text-ror-muted ml-1">{{ SLOTS[e[2]] || e[2] }}</span></span>
+        <span class="text-white flex-1 min-w-0 break-words">{{ e[1] }}<span class="text-ror-muted ml-1">{{ e[2] === 'weapon' && WTYPES[e[4]] ? WTYPES[e[4]] : (SLOTS[e[2]] || e[2]) }}</span></span>
         <span v-if="countOf(e[1])" class="text-[11px] text-ror-accent shrink-0">已加 {{ countOf(e[1]) }}</span>
         <button class="rc-add !py-1" :disabled="list.length >= 300" @click="add(e)">＋</button>
       </li>
@@ -66,7 +70,9 @@ const all = ref([])
 const meta = ref({})
 const loadError = ref('')
 const q = ref('')
+const WTYPES = { sword: '單手劍', sword2: '雙手劍', dagger: '短劍', katar: '拳刃', axe: '斧', spear: '矛/槍', mace: '錘/棍', staff: '法杖', bow: '弓', knuckle: '拳套', instr: '樂器/鞭', book: '書', pistol: '手槍', rifle: '長槍械', shuriken: '風魔飛鏢', other: '其他' }
 const slot = ref('')
+const wtype = ref('')
 const limit = ref(40)
 
 onMounted(async () => {
@@ -81,10 +87,11 @@ onMounted(async () => {
 const norm = s => String(s).toLowerCase().replace(/[\s・·]/g, '')
 const matches = computed(() => {
   const key = norm(q.value)
-  return all.value.filter(e => (!slot.value || e[2] === slot.value) && (!key || norm(e[1]).includes(key) || norm(e[3] || '').includes(key) || String(e[0]) === key))
+  return all.value.filter(e => (!slot.value || e[2] === slot.value) && (slot.value !== 'weapon' || !wtype.value || e[4] === wtype.value) && (!key || norm(e[1]).includes(key) || norm(e[3] || '').includes(key) || String(e[0]) === key))
 })
 const shown = computed(() => matches.value.slice(0, limit.value))
-watch([q, slot], () => { limit.value = 40 })
+watch(slot, () => { wtype.value = '' })
+watch([q, slot, wtype], () => { limit.value = 40 })
 
 const countOf = name => list.value.filter(x => x.q === name || x.q.startsWith(name + '・')).length
 const freeText = ref('')
