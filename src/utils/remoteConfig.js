@@ -52,7 +52,9 @@ export const FIELDS = {
   alertConsecutiveDeaths: num('連續陣亡警報次數（0 = 不警報）', 0, 100),
 
   vaultEnabled: bool('貴重裝備存倉庫'),
-  vaultTrigger: { label: '觸發時機', type: 'select', options: ['TOAST', 'CHECK', 'ALWAYS'], optionLabels: { TOAST: '看到轉化通知才存', CHECK: '回大廳看背包，有才存', ALWAYS: '每次回大廳都去存' } },
+  vaultOnToast: bool('轉化通知（存特殊標籤裝備）'),
+  vaultOnIcon: bool('結算掉落圖示命中指定裝備'),
+  vaultOnAlways: bool('每次回大廳都去存'),
   vaultQualities: { label: '要存的品質', type: 'checks' },
   vaultTags: { label: '要存的標籤（全不選 = 只看品質）', type: 'checks' },
   vaultItems: { label: '自訂存倉清單', type: 'vitems' },

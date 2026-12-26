@@ -170,8 +170,8 @@ const GROUPS = [
     feature('alert', '停滯警報', { toggle: 'alertGamePaused', fields: ['alertPauseSeconds', 'alertConsecutiveDeaths', 'threadIdAlert'], actions: [testPush] })
   ] },
   { title: '貴重裝備', features: [
-    feature('vault', '貴重裝備存倉庫', { toggle: 'vaultEnabled', fields: ['vaultTrigger', 'vaultQualities', 'vaultTags'], extraKeys: ['vaultItems'],
-      note: '通用規則：品質與標籤要同時符合才會存；指定裝備清單（下方）搜尋到的也會存，但只有「會去存倉庫」時才會跑，想每次檢查請把觸發時機設成每次回大廳都去存。需開啟自動循環。測試要先暫停、角色在大廳；測試使用 PC 上已套用的規則。',
+    feature('vault', '貴重裝備存倉庫', { toggle: 'vaultEnabled', fields: ['vaultOnToast', 'vaultOnIcon', 'vaultOnAlways', 'vaultQualities', 'vaultTags'], extraKeys: ['vaultItems'],
+      note: '觸發時機可複選：轉化通知＝用下面的品質＋標籤存特殊標籤裝備；結算圖示＝掉落物品圖示和指定裝備清單相符時，只存清單搜尋到的裝備；每次回大廳都去存＝兩者都跑。需開啟自動循環。測試要先暫停、角色在大廳；測試使用 PC 上已套用的規則。',
       actions: [{ action: 'do_test_vault', label: '測試一輪（存倉庫→販賣→回原位）', confirmText: '測試可能會販賣裝備，確定要開始嗎？' }, { action: 'do_test_stop', label: '停止測試' }] }),
     feature('sell', '清包包（販賣）', { toggle: 'sellEnabled', fields: ['sellQualities'], note: '存完倉庫後把能賣的裝備賣掉。穿著、上鎖、已精煉或升星的裝備不會被賣。' })
   ] },
@@ -221,7 +221,7 @@ const summary = (f) => {
     case 'magnet': return d.magnetInterval === undefined ? '' : `每 ${d.magnetInterval} 秒`
     case 'fatigue': return d.humanSpeedScale === undefined ? '' : `速度 ×${d.humanSpeedScale}`
     case 'usage': return isOn(f) ? `${d.usageLimitHours} 小時` : '不限'
-    case 'vault': return d.vaultTrigger ? FIELDS.vaultTrigger.optionLabels[d.vaultTrigger] : ''
+    case 'vault': return [d.vaultOnToast && '轉化通知', d.vaultOnIcon && '結算圖示', d.vaultOnAlways && '每次'].filter(Boolean).join('＋')
     default: return ''
   }
 }
