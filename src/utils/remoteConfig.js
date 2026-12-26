@@ -94,7 +94,7 @@ export const normalize = (key, v) => {
         : key === 'vaultTags' ? list.sort() : list.map(Number).sort((a, b) => a - b)
     }
     case 'list': return (v || []).map(String)
-    case 'vitems': return (v || []).map(x => ({ id: Number(x.id) || 0, name: String(x.name ?? ''), q: String(x.q ?? x.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 30) }))
+    case 'vitems': return (v || []).map(x => ({ q: String(x.q ?? x.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 30) })).filter(x => x.q)
     case 'must': return (v || []).map(pair)
     case 'tiers': return [1, 2, 3, 4, 5, 6, 7]
       .map(p => ({ priority: p, items: (v || []).filter(t => Number(t.priority) === p).flatMap(t => t.items || []).map(pair) }))
